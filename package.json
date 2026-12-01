@@ -9,6 +9,7 @@
     "dashboard": "node dashboard/server.cjs"
   },
   "dependencies": {
+    "binance": "^3.6.15",
     "dotenv": "^16.4.5",
     "node-fetch": "^3.3.2"
   },

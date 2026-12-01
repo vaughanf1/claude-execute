@@ -100,7 +100,7 @@ MAX_TRADE_SIZE_USD=100
 MAX_TRADES_PER_DAY=3
 ```
 
-> The `BITGET_*` variable names are kept for compatibility with the bot code — fill them in with credentials from whichever exchange you use. If your exchange doesn't use a passphrase (e.g. Binance), leave that field blank.
+> The `BITGET_*` variable names are kept for compatibility with the bot code — fill them in with credentials from whichever exchange you use. If your exchange doesn't use a passphrase (e.g. Binance), leave that field blank. For Binance, also set `EXCHANGE=binance`.
 
 **Getting your API key:**
 

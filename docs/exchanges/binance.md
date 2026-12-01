@@ -45,9 +45,10 @@ You'll see your **API Key** and **Secret Key** on screen.
 BITGET_API_KEY=your_api_key_here
 BITGET_SECRET_KEY=your_secret_key_here
 BITGET_PASSPHRASE=
+EXCHANGE=binance
 ```
 
-Leave `BITGET_PASSPHRASE` blank — Binance doesn't use one.
+Leave `BITGET_PASSPHRASE` blank — Binance doesn't use one. `EXCHANGE=binance` sends live orders to Binance.
 
 Set `TRADE_MODE=spot` for spot trading or `TRADE_MODE=futures` for futures.
 
