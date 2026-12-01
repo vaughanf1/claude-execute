@@ -13,11 +13,16 @@ import "dotenv/config";
 import { readFileSync, writeFileSync, existsSync, appendFileSync } from "fs";
 import crypto from "crypto";
 import { execSync } from "child_process";
+import { MainClient, USDMClient } from "binance";
 
 // ─── Onboarding ───────────────────────────────────────────────────────────────
 
 function checkOnboarding() {
-  const required = ["BITGET_API_KEY", "BITGET_SECRET_KEY", "BITGET_PASSPHRASE"];
+  // Binance keys have no passphrase
+  const required =
+    CONFIG.exchange === "binance"
+      ? ["BITGET_API_KEY", "BITGET_SECRET_KEY"]
+      : ["BITGET_API_KEY", "BITGET_SECRET_KEY", "BITGET_PASSPHRASE"];
   const missing = required.filter((k) => !process.env[k]);
 
   if (!existsSync(".env")) {
@@ -31,6 +36,7 @@ function checkOnboarding() {
         "BITGET_API_KEY=",
         "BITGET_SECRET_KEY=",
         "BITGET_PASSPHRASE=",
+        "EXCHANGE=bitget",
         "",
         "# Trading config",
         "PORTFOLIO_VALUE_USD=1000",
@@ -79,6 +85,7 @@ const CONFIG = {
   maxTradesPerDay: parseInt(process.env.MAX_TRADES_PER_DAY || "3"),
   paperTrading: process.env.PAPER_TRADING !== "false",
   tradeMode: process.env.TRADE_MODE || "spot",
+  exchange: (process.env.EXCHANGE || "bitget").toLowerCase(),
   bitget: {
     apiKey: process.env.BITGET_API_KEY,
     secretKey: process.env.BITGET_SECRET_KEY,
@@ -367,6 +374,36 @@ async function placeBitGetOrder(symbol, side, sizeUSD, price) {
   return data.data;
 }
 
+// ─── Binance Execution ───────────────────────────────────────────────────────
+
+async function placeBinanceOrder(symbol, side, sizeUSD, price) {
+  const keys = {
+    api_key: CONFIG.bitget.apiKey,
+    api_secret: CONFIG.bitget.secretKey,
+  };
+
+  try {
+    if (CONFIG.tradeMode === "spot") {
+      // quoteOrderQty spends a USDT amount, so no quantity maths is needed
+      return await new MainClient(keys).submitNewOrder({
+        symbol,
+        side: side.toUpperCase(),
+        type: "MARKET",
+        quoteOrderQty: Number(sizeUSD.toFixed(2)),
+      });
+    }
+
+    return await new USDMClient(keys).submitNewOrder({
+      symbol,
+      side: side.toUpperCase(),
+      type: "MARKET",
+      quantity: Number((sizeUSD / price).toFixed(3)),
+    });
+  } catch (err) {
+    throw new Error(`Binance order failed: ${err.message || err}`);
+  }
+}
+
 // ─── Tax CSV Logging ─────────────────────────────────────────────────────────
 
 const CSV_FILE = "trades.csv";
@@ -442,7 +479,7 @@ function writeTradeCsv(logEntry) {
   const row = [
     date,
     time,
-    "BitGet",
+    CONFIG.exchange === "binance" ? "Binance" : "BitGet",
     logEntry.symbol,
     side,
     quantity,
@@ -589,12 +626,9 @@ async function run() {
         `\n🔴 PLACING LIVE ORDER — $${tradeSize.toFixed(2)} BUY ${CONFIG.symbol}`,
       );
       try {
-        const order = await placeBitGetOrder(
-          CONFIG.symbol,
-          "buy",
-          tradeSize,
-          price,
-        );
+        const placeOrder =
+          CONFIG.exchange === "binance" ? placeBinanceOrder : placeBitGetOrder;
+        const order = await placeOrder(CONFIG.symbol, "buy", tradeSize, price);
         logEntry.orderPlaced = true;
         logEntry.orderId = order.orderId;
         console.log(`✅ ORDER PLACED — ${order.orderId}`);
